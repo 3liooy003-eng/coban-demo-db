@@ -69,7 +69,7 @@ async function currentUser(req, db) {
   const token = getCookie(req, "sid");
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
   return db
-    .prepare("SELECT u.id, u.username, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?")
+    .prepare("SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?")
     .bind(token, Date.now())
     .first();
 }
@@ -179,8 +179,8 @@ async function adminApi(req, env, path, url) {
     const v = validateUser(b, true);
     if (v) return err(v);
     const salt = randHex(16);
-    await db.prepare("INSERT INTO users (username, name, pass_hash, salt, role) VALUES (?,?,?,?, 'admin')")
-      .bind(str(b.username, 40).toLowerCase(), str(b.name, 60), await hashPassword(b.password, salt), salt).run();
+    await db.prepare("INSERT INTO users (email, name, pass_hash, salt, role) VALUES (?,?,?,?, 'admin')")
+      .bind(normEmail(b.email), str(b.name, 60), await hashPassword(b.password, salt), salt).run();
     return json({ ok: true }, 201);
   }
 
@@ -189,11 +189,11 @@ async function adminApi(req, env, path, url) {
     const fails = await db.prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE ip = ? AND at > ?").bind(ip, since).first("n");
     if (fails >= 8) return err("محاولات كثيرة. حاول بعد ١٥ دقيقة.", 429);
     let b; try { b = await readJson(req); } catch { return err("طلب غير صالح"); }
-    const u = await db.prepare("SELECT * FROM users WHERE username = ?").bind(str(b.username, 40).toLowerCase()).first();
+    const u = await db.prepare("SELECT * FROM users WHERE email = ?").bind(normEmail(b.email)).first();
     const ok = u && safeEqual(await hashPassword(String(b.password || ""), u.salt), u.pass_hash);
     if (!ok) {
       await db.prepare("INSERT INTO login_attempts (ip, at) VALUES (?, ?)").bind(ip, Date.now()).run();
-      return err("اسم المستخدم أو كلمة المرور غير صحيحة.", 401);
+      return err("الإيميل أو كلمة المرور غير صحيحة.", 401);
     }
     const token = randHex(32);
     await db.batch([
@@ -201,7 +201,7 @@ async function adminApi(req, env, path, url) {
       db.prepare("DELETE FROM login_attempts WHERE at < ?").bind(since),
       db.prepare("INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)").bind(token, u.id, Date.now() + SESSION_DAYS * 864e5),
     ]);
-    return json({ user: { id: u.id, username: u.username, name: u.name, role: u.role } }, 200, {
+    return json({ user: { id: u.id, email: u.email, name: u.name, role: u.role } }, 200, {
       "set-cookie": sessionCookie(token, SESSION_DAYS * 86400),
     });
   }
@@ -346,14 +346,14 @@ async function adminApi(req, env, path, url) {
   // ----- المستخدمين -----
   if (res === "users") {
     const deny = needAdmin(); if (deny) return deny;
-    if (method === "GET") return json({ users: (await db.prepare("SELECT id, username, name, role, created_at FROM users ORDER BY id").all()).results, me: user.id });
+    if (method === "GET") return json({ users: (await db.prepare("SELECT id, email, name, role, created_at FROM users ORDER BY id").all()).results, me: user.id });
     if (method === "POST") {
       const v = validateUser(b, true); if (v) return err(v);
-      const exists = await db.prepare("SELECT 1 FROM users WHERE username = ?").bind(str(b.username, 40).toLowerCase()).first();
-      if (exists) return err("اسم المستخدم مستخدم من قبل.");
+      const exists = await db.prepare("SELECT 1 FROM users WHERE email = ?").bind(normEmail(b.email)).first();
+      if (exists) return err("هذا الإيميل مسجّل من قبل.");
       const salt = randHex(16);
-      await db.prepare("INSERT INTO users (username, name, pass_hash, salt, role) VALUES (?,?,?,?,?)")
-        .bind(str(b.username, 40).toLowerCase(), str(b.name, 60), await hashPassword(b.password, salt), salt, b.role === "admin" ? "admin" : "staff").run();
+      await db.prepare("INSERT INTO users (email, name, pass_hash, salt, role) VALUES (?,?,?,?,?)")
+        .bind(normEmail(b.email), str(b.name, 60), await hashPassword(b.password, salt), salt, b.role === "admin" ? "admin" : "staff").run();
       return json({ ok: true }, 201);
     }
     if (method === "PUT" && id) {
@@ -362,7 +362,10 @@ async function adminApi(req, env, path, url) {
       const role = b.role === "admin" ? "admin" : b.role === "staff" ? "staff" : target.role;
       if (+id === user.id && role !== "admin") return err("ما تقدر تشيل صلاحية المدير عن نفسك.");
       const name = str(b.name, 60) || target.name;
-      const stmts = [db.prepare("UPDATE users SET name = ?, role = ? WHERE id = ?").bind(name, role, +id)];
+      const email = b.email !== undefined ? normEmail(b.email) : target.email;
+      if (!EMAIL_RE.test(email)) return err("اكتب إيميل صحيح.");
+      if (email !== target.email && await db.prepare("SELECT 1 FROM users WHERE email = ? AND id != ?").bind(email, +id).first()) return err("هذا الإيميل مسجّل من قبل.");
+      const stmts = [db.prepare("UPDATE users SET name = ?, email = ?, role = ? WHERE id = ?").bind(name, email, role, +id)];
       if (b.password) {
         if (String(b.password).length < 8) return err("كلمة المرور لازم تكون ٨ أحرف أو أكثر.");
         const salt = randHex(16);
@@ -382,9 +385,12 @@ async function adminApi(req, env, path, url) {
   return err("غير موجود.", 404);
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const normEmail = (v) => str(v, 120).toLowerCase();
+
 function validateUser(b, needPassword) {
   if (!str(b.name, 60)) return "اكتب الاسم.";
-  if (!/^[a-zA-Z0-9_.]{3,40}$/.test(str(b.username, 40))) return "اسم المستخدم: ٣ أحرف أو أكثر، إنجليزي وأرقام فقط.";
+  if (!EMAIL_RE.test(normEmail(b.email))) return "اكتب إيميل صحيح، مثل name@example.com.";
   if (needPassword && String(b.password || "").length < 8) return "كلمة المرور لازم تكون ٨ أحرف أو أكثر.";
   return null;
 }

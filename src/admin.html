@@ -145,7 +145,7 @@ tbody tr.click:hover{background:#faf9f7}
     <h1>إنشاء حساب المدير</h1>
     <p class="muted">هذا أول دخول للوحة الإدارة. سوّ حسابك وبعدين تقدر تضيف فريقك.</p>
     <label class="f">الاسم<input name="name" autocomplete="name" required></label>
-    <label class="f">اسم المستخدم (إنجليزي)<input name="username" autocomplete="username" dir="ltr" required></label>
+    <label class="f">الإيميل<input name="email" type="email" autocomplete="email" dir="ltr" required></label>
     <label class="f">كلمة المرور (٨ أحرف أو أكثر)<input name="password" type="password" autocomplete="new-password" dir="ltr" required></label>
     <p class="err" role="alert"></p>
     <button class="btn">إنشاء الحساب</button>
@@ -157,7 +157,7 @@ tbody tr.click:hover{background:#faf9f7}
   <form id="loginForm" novalidate>
     <div class="wm">DAR AL OUD</div>
     <h1>دخول الإدارة</h1>
-    <label class="f">اسم المستخدم<input name="username" autocomplete="username" dir="ltr" required></label>
+    <label class="f">الإيميل<input name="email" type="email" autocomplete="email" dir="ltr" required></label>
     <label class="f">كلمة المرور<input name="password" type="password" autocomplete="current-password" dir="ltr" required></label>
     <p class="err" role="alert"></p>
     <button class="btn">تسجيل الدخول</button>
@@ -218,7 +218,7 @@ async function boot(){
   try{const d=await api("me");if(d.setup)return show("setup");me=d.user;start()}catch(e){show("login")}
 }
 $("#setupForm").onsubmit=async e=>{e.preventDefault();const f=e.target,er=f.querySelector(".err");er.textContent="";
-  try{await api("setup",{method:"POST",body:Object.fromEntries(new FormData(f))});const d=await api("login",{method:"POST",body:{username:f.username.value,password:f.password.value}});me=d.user;start()}catch(x){er.textContent=x.message}};
+  try{await api("setup",{method:"POST",body:Object.fromEntries(new FormData(f))});const d=await api("login",{method:"POST",body:{email:f.email.value,password:f.password.value}});me=d.user;start()}catch(x){er.textContent=x.message}};
 $("#loginForm").onsubmit=async e=>{e.preventDefault();const f=e.target,er=f.querySelector(".err");er.textContent="";const b=f.querySelector("button");b.disabled=true;
   try{const d=await api("login",{method:"POST",body:Object.fromEntries(new FormData(f))});me=d.user;f.reset();start()}catch(x){er.textContent=x.message}finally{b.disabled=false}};
 $("#logout").onclick=async()=>{try{await api("logout",{method:"POST",body:{}})}catch(e){}me=null;show("login")};
@@ -350,7 +350,7 @@ async function viewUsers(){
   $("#main").innerHTML=`<div class="top"><h1>المستخدمين</h1><button class="btn" id="newU">إضافة مستخدم</button></div><div class="card tw" id="ulist"><p class="empty">جاري التحميل…</p></div><p class="hint" style="margin-top:10px">المدير: يتحكم بكل شي. الموظف: يشوف الطلبات ويغيّر حالتها والدفع بس.</p>`;
   $("#newU").onclick=()=>editUser(null);
   try{const d=await api("users");window._users=d.users;
-    $("#ulist").innerHTML=`<table><thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>الصلاحية</th><th></th></tr></thead><tbody>${d.users.map(u=>`<tr><td>${esc(u.name)}${u.id===d.me?' <span class="muted">(أنت)</span>':""}</td><td dir="ltr" style="text-align:right">${esc(u.username)}</td><td><span class="badge ${u.role==="admin"?"b-confirmed":"b-unpaid"}">${u.role==="admin"?"مدير":"موظف"}</span></td><td><button class="btn sec sm" data-eu="${u.id}">تعديل</button></td></tr>`).join("")}</tbody></table>`;
+    $("#ulist").innerHTML=`<table><thead><tr><th>الاسم</th><th>الإيميل</th><th>الصلاحية</th><th></th></tr></thead><tbody>${d.users.map(u=>`<tr><td>${esc(u.name)}${u.id===d.me?' <span class="muted">(أنت)</span>':""}</td><td dir="ltr" style="text-align:right">${esc(u.email)}</td><td><span class="badge ${u.role==="admin"?"b-confirmed":"b-unpaid"}">${u.role==="admin"?"مدير":"موظف"}</span></td><td><button class="btn sec sm" data-eu="${u.id}">تعديل</button></td></tr>`).join("")}</tbody></table>`;
   }catch(e){$("#ulist").innerHTML=`<p class="empty err">${esc(e.message)}</p>`}
   $("#ulist").onclick=e=>{const b=e.target.closest("[data-eu]");if(b)editUser(window._users.find(u=>u.id==b.dataset.eu))};
 }
@@ -358,12 +358,12 @@ function editUser(u){
   const n=!u;
   const body=`<form class="form" id="uf" style="padding:0" novalidate>
    <label class="f">الاسم<input name="name" value="${esc(u?.name||"")}"></label>
-   <label class="f">اسم المستخدم (إنجليزي)<input name="username" dir="ltr" value="${esc(u?.username||"")}" ${n?"":"disabled"}></label>
+   <label class="f">الإيميل (يدخل فيه)<input name="email" type="email" dir="ltr" value="${esc(u?.email||"")}"></label>
    <label class="f">${n?"كلمة المرور (٨ أحرف أو أكثر)":"كلمة مرور جديدة (اتركها فاضية إذا ما تبي تغيّرها)"}<input name="password" type="password" dir="ltr" autocomplete="new-password"></label>
    <label class="f">الصلاحية<select name="role"><option value="staff" ${u?.role==="staff"?"selected":""}>موظف: الطلبات فقط</option><option value="admin" ${u?.role==="admin"?"selected":""}>مدير: كل شي</option></select></label>
    <p class="err" id="uerr" role="alert"></p></form>`;
   drawer(true,n?"مستخدم جديد":"تعديل "+u.name,body,`<button class="btn" id="usave">${n?"إضافة المستخدم":"حفظ"}</button>${n||u.id===me.id?"":`<button class="btn danger" id="udel">حذف المستخدم</button>`}`);
-  $("#usave").onclick=async()=>{const f=$("#uf");$("#uerr").textContent="";const b={name:f.name.value,username:f.username.value,role:f.role.value};if(f.password.value)b.password=f.password.value;
+  $("#usave").onclick=async()=>{const f=$("#uf");$("#uerr").textContent="";const b={name:f.name.value,email:f.email.value,role:f.role.value};if(f.password.value)b.password=f.password.value;
     try{await api("users"+(n?"":"/"+u.id),{method:n?"POST":"PUT",body:b});drawer(false);toast(n?"انضاف المستخدم":"انحفظ المستخدم");viewUsers()}catch(e){$("#uerr").textContent=e.message}};
   const d=$("#udel");if(d)d.onclick=async()=>{if(d.dataset.sure){try{await api("users/"+u.id,{method:"DELETE"});drawer(false);toast("انحذف المستخدم");viewUsers()}catch(e){toast(e.message)}}else{d.dataset.sure=1;d.textContent="اضغط مرة ثانية للتأكيد"}};
 }
