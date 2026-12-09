@@ -1,0 +1,14 @@
+name = "dar-aloud"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+# ملفات HTML تنقرأ كنص داخل الـ Worker
+rules = [{ type = "Text", globs = ["**/*.html"], fallthrough = false }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dar-aloud-db"
+database_id = "3b8349aa-e789-40ba-b122-57f4e6d65396"
+
+[observability]
+enabled = true
