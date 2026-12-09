@@ -45,7 +45,15 @@ header.solid{background:#fff;color:#000;border-color:var(--line)}
 .hnav{display:flex;gap:34px;font-size:15px}
 .logo{text-align:center;line-height:1.1}
 .logo .ar{display:block;font-size:12px;font-weight:300;letter-spacing:0;margin-top:2px;opacity:.75}
-.hend{display:flex;justify-content:flex-end;gap:24px;font-size:15px}
+.hend{display:flex;justify-content:flex-end;align-items:center;gap:24px;font-size:15px}
+.cart{position:relative;width:44px;height:44px;display:grid;place-items:center;transition:opacity .3s}
+.cart:hover{opacity:.7}
+.cart svg{width:25px;height:25px}
+.cnt{position:absolute;top:1px;left:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:var(--amber);color:#fff;font-size:11px;font-weight:500;line-height:19px;text-align:center;box-shadow:0 0 0 2px #000;font-variant-numeric:tabular-nums}
+.cnt:before{content:attr(data-n)}
+header.solid .cnt{box-shadow:0 0 0 2px #fff}
+.cnt.bump{animation:bump .5s var(--ease)}
+@keyframes bump{40%{transform:scale(1.35)}}
 .menu{display:none;width:44px;height:44px}
 .menu span{display:block;width:22px;height:1px;background:currentColor;margin:6px 0}
 
@@ -194,7 +202,7 @@ footer{background:#000;color:#8f8a83;padding:72px max(3vw,18px) 32px;font-size:1
   <nav class="hnav" aria-label="الأقسام"><a class="ul" href="#shelf">المجموعة</a><a class="ul" href="#origins">المناشئ</a><a class="ul" href="#services">الخدمات</a></nav>
   <button class="menu" id="menuBtn" aria-label="القائمة" aria-expanded="false"><span></span><span></span></button>
   <a class="logo" href="#top"><span class="wm">ALWAFI OUD</span><span class="ar">الوافي للعود والطيب والبخور</span></a>
-  <div class="hend"><a class="ul lk" id="waTop" href="#" target="_blank" rel="noopener">واتساب</a><button class="ul" id="openBag">الحقيبة (<span id="count">0</span>)</button></div>
+  <div class="hend"><a class="ul lk" id="waTop" href="#" target="_blank" rel="noopener">واتساب</a><button class="cart" id="openBag" aria-label="عربة التسوق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h2.6l2.2 11.2a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.2l1.6-7.3H6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17.5" cy="20" r="1.3"/></svg><span class="cnt" id="count" hidden>0</span></button></div>
 </div></header>
 <nav class="mnav" id="mnav" aria-label="القائمة"><a href="#shelf">المجموعة</a><a href="#origins">المناشئ</a><a href="#services">الخدمات</a></nav>
 
@@ -217,7 +225,7 @@ footer{background:#000;color:#8f8a83;padding:72px max(3vw,18px) 32px;font-size:1
     <p>يكفيك منه نقطة وحدة خلف الأذن أو على المعصم.</p>
     <div class="price" id="sigPrice"></div>
     <div class="sz" id="sigSizes"></div>
-    <div><button class="btn k" id="sigAdd">أضف إلى الحقيبة</button></div>
+    <div><button class="btn k" id="sigAdd">أضف إلى العربة</button></div>
   </div>
 </section>
 
@@ -242,8 +250,8 @@ footer{background:#000;color:#8f8a83;padding:72px max(3vw,18px) 32px;font-size:1
 <div class="fbot"><span>© ٢٠٢٦ الوافي للعود والطيب والبخور</span><a class="ul" href="/admin">دخول الإدارة</a></div></footer>
 
 <div class="shade" id="shade"></div>
-<aside class="bag" id="bag" aria-label="الحقيبة" aria-hidden="true">
-  <div class="bh"><h2 id="bagTitle">الحقيبة</h2><button class="ul" id="closeBag">إغلاق</button></div>
+<aside class="bag" id="bag" aria-label="عربة التسوق" aria-hidden="true">
+  <div class="bh"><h2 id="bagTitle">عربة التسوق</h2><button class="ul" id="closeBag">إغلاق</button></div>
   <div class="bscroll" id="bscroll">
     <div id="lines"></div>
     <form class="chk" id="chk" novalidate>
@@ -357,13 +365,13 @@ function renderSig(){
 function renderCats(){$("#cats").innerHTML=CATS.map(c=>`<button class="ul ${c===cat?"on":""}" data-c="${esc(c)}" aria-pressed="${c===cat}">${esc(c)}</button>`).join("")}
 function renderGrid(){
   const list=P.filter(p=>cat==="الكل"||p.cat===cat);
-  $("#grid").innerHTML=list.length?list.map(p=>{const si=pick[p.id]??0;return `<article class="item"><div class="img">${art(p)}<button class="add" data-add="${esc(p.id)}">أضف إلى الحقيبة</button></div><h3>${esc(p.name)}</h3><div class="sub">${esc(p.sub)}</div><div class="pr">${fmt(p.sizes[si][1])}</div>${p.sizes.length>1?`<div class="isz">${p.sizes.map((s,i)=>`<button data-p="${esc(p.id)}" data-i="${i}" aria-pressed="${i===si}">${esc(s[0])}</button>`).join("")}</div>`:""}</article>`}).join(""):`<p class="loading">ما فيه منتجات في هذا القسم حاليًا.</p>`;
+  $("#grid").innerHTML=list.length?list.map(p=>{const si=pick[p.id]??0;return `<article class="item"><div class="img">${art(p)}<button class="add" data-add="${esc(p.id)}">أضف إلى العربة</button></div><h3>${esc(p.name)}</h3><div class="sub">${esc(p.sub)}</div><div class="pr">${fmt(p.sizes[si][1])}</div>${p.sizes.length>1?`<div class="isz">${p.sizes.map((s,i)=>`<button data-p="${esc(p.id)}" data-i="${i}" aria-pressed="${i===si}">${esc(s[0])}</button>`).join("")}</div>`:""}</article>`}).join(""):`<p class="loading">ما فيه منتجات في هذا القسم حاليًا.</p>`;
 }
 function renderOri(){
   $("#tri").innerHTML=ORI.map(o=>{const p=by(o.id);return `<div class="ori"><div class="img"><svg viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="o${o.id}" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#241a12"/><stop offset="1" stop-color="#050505"/></radialGradient></defs><rect width="800" height="1000" fill="url(#o${o.id})"/>${wood(400,600,1.25,o.tone,true)}</svg></div><h3>${esc(o.name)}</h3><p>${esc(o.text)}</p><div class="lv" aria-label="قوة الرائحة ${o.lv} من ٣">${[1,2,3].map(i=>`<i class="${i<=o.lv?"on":""}"></i>`).join("")}</div>${p?`<button class="ul go" data-add="${esc(p.id)}">أضف ${esc(p.name)}</button>`:""}</div>`}).join("");
 }
 
-/* الحقيبة والدفع */
+/* العربة والدفع */
 function add(id){const p=by(id);if(!p)return;const si=pick[id]??0;const ex=bag.find(c=>c.id===id&&c.size===si);ex?ex.q++:bag.push({id,size:si,q:1});save();renderBag();openBag(true)}
 function lines(){return bag.map(c=>{const p=by(c.id);const sz=p?.sizes[c.size];return p&&sz?{...c,p,label:sz[0],price:+sz[1]}:null}).filter(Boolean)}
 function totals(){
@@ -373,11 +381,12 @@ function totals(){
   const del=area?(free?0:+area.fee):null;
   return {L,sub,del,free,total:sub+(del||0),area};
 }
+function setCount(n){const c=$("#count");const old=+c.dataset.n||0;c.dataset.n=n;c.textContent="";c.hidden=!n;if(n>old){c.classList.remove("bump");void c.offsetWidth;c.classList.add("bump")}}
 function renderBag(){
   bag=bag.filter(c=>by(c.id)&&by(c.id).sizes[c.size]);save();
   const t=totals();const n=t.L.reduce((a,c)=>a+c.q,0);
-  $("#count").textContent=n;
-  $("#lines").innerHTML=t.L.length?t.L.map((c,i)=>`<div class="ln"><div class="t">${art(c.p)}</div><div><b>${esc(c.p.name)}</b><span>${esc(c.label)} · ${fmt(c.price)}</span><div class="qty"><button type="button" data-q="${i}" data-d="-1" aria-label="نقص">−</button><span>${c.q}</span><button type="button" data-q="${i}" data-d="1" aria-label="زيادة">+</button></div></div></div>`).join(""):`<p class="none">حقيبتك فاضية. أضف منتج من المجموعة.</p>`;
+  setCount(n);
+  $("#lines").innerHTML=t.L.length?t.L.map((c,i)=>`<div class="ln"><div class="t">${art(c.p)}</div><div><b>${esc(c.p.name)}</b><span>${esc(c.label)} · ${fmt(c.price)}</span><div class="qty"><button type="button" data-q="${i}" data-d="-1" aria-label="نقص">−</button><span>${c.q}</span><button type="button" data-q="${i}" data-d="1" aria-label="زيادة">+</button></div></div></div>`).join(""):`<p class="none">العربة فاضية. أضف منتج من المجموعة.</p>`;
   $("#chk").hidden=!t.L.length;$("#bfoot").hidden=!t.L.length;
   const left=S.free_over>0&&!t.free?S.free_over-t.sub:0;
   $("#sum").innerHTML=`<div><span>المنتجات</span><span>${fmt(t.sub)}</span></div><div><span>التوصيل${t.area?" إلى "+esc(t.area.name):""}</span><span>${t.del===null?"اختر المنطقة":t.free?"مجاني":fmt(t.del)}</span></div>${left>0?`<div class="free"><span>أضف ${fmt(left)} ويصير التوصيل مجاني</span></div>`:""}<div class="grand"><span>المجموع</span><span>${fmt(t.total)}</span></div>`;
@@ -419,7 +428,7 @@ async function place(){
   finally{placing=false;$("#place").disabled=false;$("#place").textContent="تأكيد الطلب"}
 }
 function showDone(d,body){
-  $("#count").textContent=0;$("#bfoot").hidden=true;$("#chk").hidden=true;$("#chk").reset();$("#upTxt").textContent="أرفق صورة إيصال التحويل";$("#upLbl").querySelector("img")?.remove();$("#ibanBox").hidden=true;
+  setCount(0);$("#bfoot").hidden=true;$("#chk").hidden=true;$("#chk").reset();$("#upTxt").textContent="أرفق صورة إيصال التحويل";$("#upLbl").querySelector("img")?.remove();$("#ibanBox").hidden=true;
   const msg=["السلام عليكم، أرسلت طلب من الموقع",`رقم الطلب: ${d.code}`,`المجموع: ${fmt(d.total)}`,d.payment==="iban"?"الدفع: تحويل بنكي (أرفقت الإيصال)":"الدفع: عند الاستلام"].join("\n");
   const wa=S.whatsapp?`<a class="btn k" href="https://wa.me/${esc(S.whatsapp.replace(/\D/g,""))}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">تابع الطلب على واتساب</a>`:"";
   $("#lines").innerHTML=`<div class="done"><svg viewBox="0 0 52 52" fill="none" stroke="#000" stroke-width="1"><circle cx="26" cy="26" r="25"/><path d="M15 27l7 7 15-16"/></svg><h3>وصلنا طلبك</h3><div class="code">${esc(d.code)}</div><p>${d.payment==="iban"?"بنراجع إيصال التحويل ونتواصل معك على رقمك لتأكيد موعد التوصيل.":"بنتواصل معك على رقمك لتأكيد موعد التوصيل. جهّز المبلغ "+fmt(d.total)+" وقت الاستلام."}</p>${wa}</div>`;
