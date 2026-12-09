@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
   name TEXT NOT NULL,
   pass_hash TEXT NOT NULL,
   salt TEXT NOT NULL,
-  role TEXT NOT NULL DEFAULT 'staff' CHECK (role IN ('admin','staff')),
+  role TEXT NOT NULL DEFAULT 'staff' CHECK (role IN ('super','admin','staff')),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

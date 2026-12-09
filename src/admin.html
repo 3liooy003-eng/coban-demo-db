@@ -194,6 +194,8 @@ const ST={new:"جديد",confirmed:"مؤكد",preparing:"قيد التجهيز",
 const PS={unpaid:"غير مدفوع",review:"إيصال بانتظار التحقق",paid:"مدفوع"};
 const PAY={iban:"تحويل بنكي",cod:"عند الاستلام"};
 const CATS=["دهن العود","العود","البخور","المباخر"];
+const ROLES={super:"مشرف عام",admin:"مدير",staff:"موظف"};const RK={staff:1,admin:2,super:3};
+const ROLE_HINT={super:"مشرف عام: كل الصلاحيات، ويدير حسابات المدراء",admin:"مدير: كل شي ما عدا حسابات المدراء والمشرفين",staff:"موظف: الطلبات فقط"};
 const ARTS={bottle:"قارورة",wood:"قطع عود",jar:"علبة",burner:"مبخرة"};
 let me=null,view="orders",oFilter="",oQuery="",orders=[],timer=null;
 
@@ -226,9 +228,9 @@ $("#sideBtn").onclick=()=>{$("#side").classList.add("on");$("#shade").classList.
 $("#side").addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(!b)return;view=b.dataset.v;$("#side").classList.remove("on");$("#shade").classList.remove("on");render()});
 
 function start(){
-  show("app");$("#meName").textContent=me.name;$("#meRole").textContent=me.role==="admin"?"مدير":"موظف";
-  document.querySelectorAll("[data-admin]").forEach(b=>b.hidden=me.role!=="admin");
-  if(me.role!=="admin")view="orders";
+  show("app");$("#meName").textContent=me.name;$("#meRole").textContent=ROLES[me.role];
+  const adm=RK[me.role]>=2;document.querySelectorAll("[data-admin]").forEach(b=>b.hidden=!adm);
+  if(!adm)view="orders";
   render();clearInterval(timer);timer=setInterval(()=>{if(view==="orders"&&!$("#drawer").classList.contains("on"))loadOrders(true)},30000);
 }
 function render(){
@@ -267,7 +269,7 @@ function openOrder(id){
   <div><div class="sec-t">حالة الطلب</div><div class="steps" id="oSteps">${Object.entries(ST).map(([k,v])=>`<button data-s="${k}" aria-pressed="${k===o.status}">${v}</button>`).join("")}</div></div>
   <div><div class="sec-t">الدفع: ${PAY[o.payment]}</div><div class="steps" id="pSteps">${Object.entries(PS).filter(([k])=>o.payment==="iban"||k!=="review").map(([k,v])=>`<button data-p="${k}" aria-pressed="${k===o.payment_status}">${v}</button>`).join("")}</div></div>
   ${o.has_receipt?`<div class="rcpt"><div class="sec-t">إيصال التحويل</div><div id="rc"><p class="muted">جاري تحميل الإيصال…</p></div></div>`:""}`;
-  const foot=`<a class="btn" href="${wa}" target="_blank" rel="noopener">مراسلة العميل على واتساب</a><a class="btn sec" href="tel:${esc(o.phone)}">اتصال</a>${me.role==="admin"?`<button class="btn danger" id="delO">حذف الطلب</button>`:""}`;
+  const foot=`<a class="btn" href="${wa}" target="_blank" rel="noopener">مراسلة العميل على واتساب</a><a class="btn sec" href="tel:${esc(o.phone)}">اتصال</a>${RK[me.role]>=2?`<button class="btn danger" id="delO">حذف الطلب</button>`:""}`;
   drawer(true,"الطلب "+o.code,body,foot);
   if(o.has_receipt)api(`orders/${o.id}/receipt`).then(d=>{$("#rc").innerHTML=`<a href="${esc(d.receipt)}" target="_blank" rel="noopener"><img src="${esc(d.receipt)}" alt="إيصال التحويل"></a>`}).catch(e=>{$("#rc").innerHTML=`<p class="err">${esc(e.message)}</p>`});
   const upd=async(b,msg)=>{try{await api("orders/"+o.id,{method:"PATCH",body:b});Object.assign(o,b);toast(msg);openOrder(o.id);loadOrders(true)}catch(e){toast(e.message)}};
@@ -347,10 +349,10 @@ async function viewSettings(){
 
 /* ---------- المستخدمين ---------- */
 async function viewUsers(){
-  $("#main").innerHTML=`<div class="top"><h1>المستخدمين</h1><button class="btn" id="newU">إضافة مستخدم</button></div><div class="card tw" id="ulist"><p class="empty">جاري التحميل…</p></div><p class="hint" style="margin-top:10px">المدير: يتحكم بكل شي. الموظف: يشوف الطلبات ويغيّر حالتها والدفع بس.</p>`;
+  $("#main").innerHTML=`<div class="top"><h1>المستخدمين</h1><button class="btn" id="newU">إضافة مستخدم</button></div><div class="card tw" id="ulist"><p class="empty">جاري التحميل…</p></div><p class="hint" style="margin-top:10px">المشرف العام: كل الصلاحيات، ويضيف ويعدّل المدراء. المدير: يتحكم بالمتجر ويضيف موظفين. الموظف: يشوف الطلبات ويغيّر حالتها والدفع بس.</p>`;
   $("#newU").onclick=()=>editUser(null);
   try{const d=await api("users");window._users=d.users;
-    $("#ulist").innerHTML=`<table><thead><tr><th>الاسم</th><th>الإيميل</th><th>الصلاحية</th><th></th></tr></thead><tbody>${d.users.map(u=>`<tr><td>${esc(u.name)}${u.id===d.me?' <span class="muted">(أنت)</span>':""}</td><td dir="ltr" style="text-align:right">${esc(u.email)}</td><td><span class="badge ${u.role==="admin"?"b-confirmed":"b-unpaid"}">${u.role==="admin"?"مدير":"موظف"}</span></td><td><button class="btn sec sm" data-eu="${u.id}">تعديل</button></td></tr>`).join("")}</tbody></table>`;
+    $("#ulist").innerHTML=`<table><thead><tr><th>الاسم</th><th>الإيميل</th><th>الصلاحية</th><th></th></tr></thead><tbody>${d.users.map(u=>`<tr><td>${esc(u.name)}${u.id===d.me?' <span class="muted">(أنت)</span>':""}</td><td dir="ltr" style="text-align:right">${esc(u.email)}</td><td><span class="badge ${u.role==="super"?"b-new":u.role==="admin"?"b-confirmed":"b-unpaid"}">${ROLES[u.role]}</span></td><td>${u.id===d.me||me.role==="super"||RK[u.role]<RK[me.role]?`<button class="btn sec sm" data-eu="${u.id}">تعديل</button>`:""}</td></tr>`).join("")}</tbody></table>`;
   }catch(e){$("#ulist").innerHTML=`<p class="empty err">${esc(e.message)}</p>`}
   $("#ulist").onclick=e=>{const b=e.target.closest("[data-eu]");if(b)editUser(window._users.find(u=>u.id==b.dataset.eu))};
 }
@@ -360,7 +362,7 @@ function editUser(u){
    <label class="f">الاسم<input name="name" value="${esc(u?.name||"")}"></label>
    <label class="f">الإيميل (يدخل فيه)<input name="email" type="email" dir="ltr" value="${esc(u?.email||"")}"></label>
    <label class="f">${n?"كلمة المرور (٨ أحرف أو أكثر)":"كلمة مرور جديدة (اتركها فاضية إذا ما تبي تغيّرها)"}<input name="password" type="password" dir="ltr" autocomplete="new-password"></label>
-   <label class="f">الصلاحية<select name="role"><option value="staff" ${u?.role==="staff"?"selected":""}>موظف: الطلبات فقط</option><option value="admin" ${u?.role==="admin"?"selected":""}>مدير: كل شي</option></select></label>
+   <label class="f">الصلاحية<select name="role" ${u&&u.id===me.id&&me.role!=="super"?"disabled":""}>${Object.keys(ROLES).filter(r=>me.role==="super"||RK[r]<RK[me.role]||u?.role===r).reverse().map(r=>`<option value="${r}" ${(u?.role||"staff")===r?"selected":""}>${ROLE_HINT[r]}</option>`).join("")}</select></label>
    <p class="err" id="uerr" role="alert"></p></form>`;
   drawer(true,n?"مستخدم جديد":"تعديل "+u.name,body,`<button class="btn" id="usave">${n?"إضافة المستخدم":"حفظ"}</button>${n||u.id===me.id?"":`<button class="btn danger" id="udel">حذف المستخدم</button>`}`);
   $("#usave").onclick=async()=>{const f=$("#uf");$("#uerr").textContent="";const b={name:f.name.value,email:f.email.value,role:f.role.value};if(f.password.value)b.password=f.password.value;

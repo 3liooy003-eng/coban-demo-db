@@ -2,6 +2,8 @@
 import STORE from "./store.html";
 import ADMIN from "./admin.html";
 
+const RANK = { staff: 1, admin: 2, super: 3 };
+const ROLE_AR = { staff: "موظف", admin: "مدير", super: "مشرف عام" };
 const STATUSES = ["new", "confirmed", "preparing", "out", "delivered", "cancelled"];
 const PAY_STATUSES = ["unpaid", "review", "paid"];
 const SESSION_DAYS = 7;
@@ -179,7 +181,7 @@ async function adminApi(req, env, path, url) {
     const v = validateUser(b, true);
     if (v) return err(v);
     const salt = randHex(16);
-    await db.prepare("INSERT INTO users (email, name, pass_hash, salt, role) VALUES (?,?,?,?, 'admin')")
+    await db.prepare("INSERT INTO users (email, name, pass_hash, salt, role) VALUES (?,?,?,?, 'super')")
       .bind(normEmail(b.email), str(b.name, 60), await hashPassword(b.password, salt), salt).run();
     return json({ ok: true }, 201);
   }
@@ -213,7 +215,9 @@ async function adminApi(req, env, path, url) {
     const origin = req.headers.get("origin");
     if (origin && origin !== url.origin) return err("طلب مرفوض.", 403);
   }
-  const isAdmin = user.role === "admin";
+  const myRank = RANK[user.role] || 0;
+  const isSuper = user.role === "super";
+  const isAdmin = myRank >= RANK.admin;
   const needAdmin = () => (isAdmin ? null : err("هذا القسم للمدير فقط.", 403));
   let b = {};
   if (method === "POST" || method === "PUT" || method === "PATCH") {
@@ -344,23 +348,37 @@ async function adminApi(req, env, path, url) {
   }
 
   // ----- المستخدمين -----
+  // المشرف العام: يتحكم بكل الحسابات. المدير: يضيف ويعدّل الموظفين فقط.
   if (res === "users") {
     const deny = needAdmin(); if (deny) return deny;
-    if (method === "GET") return json({ users: (await db.prepare("SELECT id, email, name, role, created_at FROM users ORDER BY id").all()).results, me: user.id });
+    const canAssign = (r) => RANK[r] && (isSuper || RANK[r] < myRank);
+    const canManage = (t) => isSuper || RANK[t.role] < myRank;
+    if (method === "GET") return json({ users: (await db.prepare("SELECT id, email, name, role, created_at FROM users ORDER BY id").all()).results, me: user.id, myRole: user.role });
     if (method === "POST") {
       const v = validateUser(b, true); if (v) return err(v);
+      const role = RANK[b.role] ? b.role : "staff";
+      if (!canAssign(role)) return err(`ما تقدر تضيف حساب بصلاحية ${ROLE_AR[role]}.`, 403);
       const exists = await db.prepare("SELECT 1 FROM users WHERE email = ?").bind(normEmail(b.email)).first();
       if (exists) return err("هذا الإيميل مسجّل من قبل.");
       const salt = randHex(16);
       await db.prepare("INSERT INTO users (email, name, pass_hash, salt, role) VALUES (?,?,?,?,?)")
-        .bind(normEmail(b.email), str(b.name, 60), await hashPassword(b.password, salt), salt, b.role === "admin" ? "admin" : "staff").run();
+        .bind(normEmail(b.email), str(b.name, 60), await hashPassword(b.password, salt), salt, role).run();
       return json({ ok: true }, 201);
     }
     if (method === "PUT" && id) {
       const target = await db.prepare("SELECT * FROM users WHERE id = ?").bind(+id).first();
       if (!target) return err("المستخدم غير موجود.", 404);
-      const role = b.role === "admin" ? "admin" : b.role === "staff" ? "staff" : target.role;
-      if (+id === user.id && role !== "admin") return err("ما تقدر تشيل صلاحية المدير عن نفسك.");
+      const self = target.id === user.id;
+      if (!self && !canManage(target)) return err("ما تقدر تعدّل حساب صلاحيته مثل صلاحيتك أو أعلى.", 403);
+      const role = RANK[b.role] ? b.role : target.role;
+      if (role !== target.role) {
+        if (self && !isSuper) return err("ما تقدر تغيّر صلاحية حسابك.", 403);
+        if (!canAssign(role)) return err(`ما تقدر تعطي صلاحية ${ROLE_AR[role]}.`, 403);
+        if (target.role === "super") {
+          const supers = await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'super'").first("n");
+          if (supers <= 1) return err("لازم يظل فيه مشرف عام واحد على الأقل.");
+        }
+      }
       const name = str(b.name, 60) || target.name;
       const email = b.email !== undefined ? normEmail(b.email) : target.email;
       if (!EMAIL_RE.test(email)) return err("اكتب إيميل صحيح.");
@@ -370,13 +388,16 @@ async function adminApi(req, env, path, url) {
         if (String(b.password).length < 8) return err("كلمة المرور لازم تكون ٨ أحرف أو أكثر.");
         const salt = randHex(16);
         stmts.push(db.prepare("UPDATE users SET pass_hash = ?, salt = ? WHERE id = ?").bind(await hashPassword(b.password, salt), salt, +id));
-        stmts.push(db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(+id));
+        stmts.push(db.prepare("DELETE FROM sessions WHERE user_id = ? AND token != ?").bind(+id, getCookie(req, "sid") || ""));
       }
       await db.batch(stmts);
       return json({ ok: true });
     }
     if (method === "DELETE" && id) {
       if (+id === user.id) return err("ما تقدر تحذف حسابك.");
+      const target = await db.prepare("SELECT * FROM users WHERE id = ?").bind(+id).first();
+      if (!target) return err("المستخدم غير موجود.", 404);
+      if (!canManage(target)) return err("ما تقدر تحذف حساب صلاحيته مثل صلاحيتك أو أعلى.", 403);
       await db.batch([db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(+id), db.prepare("DELETE FROM users WHERE id = ?").bind(+id)]);
       return json({ ok: true });
     }
