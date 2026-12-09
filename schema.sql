@@ -1,4 +1,4 @@
--- دار العود: قاعدة البيانات
+-- الوافي للعود والطيب والبخور: قاعدة البيانات
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   email TEXT NOT NULL UNIQUE,
@@ -71,7 +71,7 @@ CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status, id);
 
 -- بيانات أولية (تقدر تعدّلها من صفحة الأدمن)
 INSERT OR IGNORE INTO settings (key, value) VALUES
-  ('store_name','دار العود'),
+  ('store_name','الوافي للعود والطيب والبخور'),
   ('whatsapp',''),
   ('bank_name',''),
   ('account_name',''),

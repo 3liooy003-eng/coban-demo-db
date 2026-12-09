@@ -1,4 +1,4 @@
-// دار العود — Cloudflare Worker: المتجر + صفحة الأدمن + الـ API
+// الوافي للعود والطيب والبخور — Cloudflare Worker: المتجر + صفحة الأدمن + الـ API
 import STORE from "./store.html";
 import ADMIN from "./admin.html";
 
@@ -154,7 +154,7 @@ async function createOrder(req, db) {
               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`)
     .bind(name, phone, area.id, area.name, address, note, JSON.stringify(items), subtotal, delivery, total, payment, payment === "iban" ? "review" : "unpaid", receipt)
     .first();
-  const code = "DA-" + (1000 + res.id);
+  const code = "AW-" + (1000 + res.id);
   await db.prepare("UPDATE orders SET code = ? WHERE id = ?").bind(code, res.id).run();
   return json({ code, subtotal, delivery, total, payment, items, area: area.name }, 201);
 }
